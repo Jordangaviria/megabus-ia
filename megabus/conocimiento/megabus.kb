@@ -1,0 +1,231 @@
+% =============================================================================
+%  BASE DE CONOCIMIENTO - SISTEMA MEGABÚS (Pereira - Dosquebradas)
+%  Lenguaje lógico estilo Prolog/Datalog.  Variables en MAYÚSCULA,
+%  constantes en minúscula, "textos" entre comillas, comentarios con %.
+%
+%  Modelo académico simplificado: el orden de estaciones por línea se tomó de
+%  información pública del sistema; las coordenadas son aproximadas y los
+%  tiempos (minutos) se estimaron a ~22 km/h de velocidad comercial más
+%  0,5 min de parada (Megacable a ~18 km/h). Pueden ajustarse aquí sin tocar
+%  el código Python: el conocimiento está separado del motor de inferencia.
+% =============================================================================
+
+% ---------------------------------------------------------------------------
+% 1. HECHOS: líneas del sistema y su modo de transporte
+% ---------------------------------------------------------------------------
+linea(l1, "Línea 1: Cuba - Dosquebradas (por Av. Ferrocarril, sin centro)").
+linea(l2, "Línea 2: Cuba - Dosquebradas (por el centro)").
+linea(l3, "Línea 3: Cuba - Circular Centro (sentido único en el centro)").
+linea(mc, "Megacable: Parque Olaya - Villa Santana").
+
+modo(l1, bus).
+modo(l2, bus).
+modo(l3, bus).
+modo(mc, cable).
+
+% ---------------------------------------------------------------------------
+% 2. HECHOS: estaciones  estacion(Id, "Nombre", Latitud, Longitud).
+%            tipo(Id, intercambiador | sencilla | estacion_cable).
+% ---------------------------------------------------------------------------
+estacion(cuba, "Intercambiador Cuba", 4.7905, -75.7388).
+estacion(el_viajero, "El Viajero", 4.796, -75.737).
+estacion(aeropuerto, "Aeropuerto", 4.8065, -75.733).
+estacion(batallon, "Batallón", 4.8095, -75.727).
+estacion(maraya, "Maraya", 4.8118, -75.72).
+estacion(el_jardin, "El Jardín", 4.805, -75.717).
+estacion(ucumari, "Ucumarí", 4.802, -75.711).
+estacion(consota, "Consota", 4.801, -75.704).
+estacion(el_cafetero, "El Cafetero", 4.803, -75.698).
+estacion(centenario, "Centenario", 4.8055, -75.6935).
+estacion(parque_olaya, "Parque Olaya", 4.808, -75.69).
+estacion(ferrocarril, "Ferrocarril", 4.812, -75.688).
+estacion(villavicencio, "Villavicencio", 4.8185, -75.6895).
+estacion(la_popa, "La Popa", 4.827, -75.688).
+estacion(santa_monica, "Santa Mónica", 4.832, -75.683).
+estacion(milan, "Milán", 4.835, -75.679).
+estacion(fundadores, "Fundadores", 4.838, -75.675).
+estacion(cam, "CAM", 4.841, -75.672).
+estacion(dosquebradas, "Intercambiador Dosquebradas", 4.844, -75.669).
+estacion(turin, "Turín", 4.813, -75.714).
+estacion(egoya, "Egoyá", 4.8135, -75.709).
+estacion(coliseo, "Coliseo", 4.814, -75.704).
+estacion(ormaza, "Ormaza", 4.8142, -75.7005).
+estacion(mercados, "Mercados", 4.8142, -75.6975).
+estacion(el_lago, "El Lago", 4.8135, -75.695).
+estacion(otun, "Otún", 4.816, -75.695).
+estacion(victoria, "Victoria", 4.8165, -75.6928).
+estacion(del_cafe, "Del Café", 4.8172, -75.6908).
+estacion(la_libertad, "La Libertad", 4.8155, -75.6885).
+estacion(viaducto, "Viaducto", 4.814, -75.6893).
+estacion(central, "Central", 4.8128, -75.6915).
+estacion(claret, "Claret", 4.8115, -75.6945).
+estacion(canarte, "Cañarte", 4.8105, -75.6975).
+estacion(las_flores, "Las Flores", 4.81, -75.701).
+estacion(banderas, "Banderas", 4.81, -75.705).
+estacion(palacio_justicia, "Palacio de Justicia", 4.8105, -75.71).
+estacion(la_ruana, "La Ruana", 4.811, -75.715).
+estacion(tokio, "Tokio", 4.8, -75.683).
+estacion(villa_santana, "Villa Santana", 4.7955, -75.6735).
+
+tipo(cuba, intercambiador).
+tipo(el_viajero, sencilla).
+tipo(aeropuerto, sencilla).
+tipo(batallon, sencilla).
+tipo(maraya, sencilla).
+tipo(el_jardin, sencilla).
+tipo(ucumari, sencilla).
+tipo(consota, sencilla).
+tipo(el_cafetero, sencilla).
+tipo(centenario, sencilla).
+tipo(parque_olaya, sencilla).
+tipo(ferrocarril, sencilla).
+tipo(villavicencio, sencilla).
+tipo(la_popa, sencilla).
+tipo(santa_monica, sencilla).
+tipo(milan, sencilla).
+tipo(fundadores, sencilla).
+tipo(cam, sencilla).
+tipo(dosquebradas, intercambiador).
+tipo(turin, sencilla).
+tipo(egoya, sencilla).
+tipo(coliseo, sencilla).
+tipo(ormaza, sencilla).
+tipo(mercados, sencilla).
+tipo(el_lago, sencilla).
+tipo(otun, sencilla).
+tipo(victoria, sencilla).
+tipo(del_cafe, sencilla).
+tipo(la_libertad, sencilla).
+tipo(viaducto, sencilla).
+tipo(central, sencilla).
+tipo(claret, sencilla).
+tipo(canarte, sencilla).
+tipo(las_flores, sencilla).
+tipo(banderas, sencilla).
+tipo(palacio_justicia, sencilla).
+tipo(la_ruana, sencilla).
+tipo(tokio, estacion_cable).
+tipo(villa_santana, estacion_cable).
+
+% ---------------------------------------------------------------------------
+% 3. HECHOS: tramos entre estaciones consecutivas  (Línea, Desde, Hasta, Min)
+%    tramo/4                -> se puede recorrer en ambos sentidos
+%    tramo_unidireccional/4 -> solo en el sentido indicado (circular L3)
+% ---------------------------------------------------------------------------
+% Línea 1
+tramo(l1, cuba, el_viajero, 3).
+tramo(l1, el_viajero, aeropuerto, 4).
+tramo(l1, aeropuerto, batallon, 3).
+tramo(l1, batallon, maraya, 3).
+tramo(l1, maraya, el_jardin, 3).
+tramo(l1, el_jardin, ucumari, 3).
+tramo(l1, ucumari, consota, 3).
+tramo(l1, consota, el_cafetero, 3).
+tramo(l1, el_cafetero, centenario, 3).
+tramo(l1, centenario, parque_olaya, 2).
+tramo(l1, parque_olaya, ferrocarril, 2).
+tramo(l1, ferrocarril, villavicencio, 3).
+tramo(l1, villavicencio, la_popa, 4).
+tramo(l1, la_popa, santa_monica, 3).
+tramo(l1, santa_monica, milan, 3).
+tramo(l1, milan, fundadores, 3).
+tramo(l1, fundadores, cam, 2).
+tramo(l1, cam, dosquebradas, 2).
+
+% Línea 2
+tramo(l2, cuba, el_viajero, 3).
+tramo(l2, el_viajero, aeropuerto, 4).
+tramo(l2, aeropuerto, batallon, 3).
+tramo(l2, batallon, maraya, 3).
+tramo(l2, maraya, turin, 3).
+tramo(l2, turin, egoya, 3).
+tramo(l2, egoya, coliseo, 3).
+tramo(l2, coliseo, ormaza, 2).
+tramo(l2, ormaza, mercados, 2).
+tramo(l2, mercados, el_lago, 2).
+tramo(l2, el_lago, otun, 2).
+tramo(l2, otun, victoria, 2).
+tramo(l2, victoria, del_cafe, 2).
+tramo(l2, del_cafe, villavicencio, 2).
+tramo(l2, villavicencio, la_popa, 4).
+tramo(l2, la_popa, santa_monica, 3).
+tramo(l2, santa_monica, milan, 3).
+tramo(l2, milan, fundadores, 3).
+tramo(l2, fundadores, cam, 2).
+tramo(l2, cam, dosquebradas, 2).
+
+% Línea 3 - tramo troncal compartido (doble sentido)
+tramo(l3, cuba, el_viajero, 3).
+tramo(l3, el_viajero, aeropuerto, 4).
+tramo(l3, aeropuerto, batallon, 3).
+tramo(l3, batallon, maraya, 3).
+
+% Línea 3 - circuito del centro (sentido único, regresa a Maraya)
+tramo_unidireccional(l3, maraya, turin, 3).
+tramo_unidireccional(l3, turin, egoya, 3).
+tramo_unidireccional(l3, egoya, coliseo, 3).
+tramo_unidireccional(l3, coliseo, ormaza, 2).
+tramo_unidireccional(l3, ormaza, mercados, 2).
+tramo_unidireccional(l3, mercados, el_lago, 2).
+tramo_unidireccional(l3, el_lago, otun, 2).
+tramo_unidireccional(l3, otun, victoria, 2).
+tramo_unidireccional(l3, victoria, del_cafe, 2).
+tramo_unidireccional(l3, del_cafe, la_libertad, 2).
+tramo_unidireccional(l3, la_libertad, viaducto, 2).
+tramo_unidireccional(l3, viaducto, central, 2).
+tramo_unidireccional(l3, central, claret, 2).
+tramo_unidireccional(l3, claret, canarte, 2).
+tramo_unidireccional(l3, canarte, las_flores, 2).
+tramo_unidireccional(l3, las_flores, banderas, 2).
+tramo_unidireccional(l3, banderas, palacio_justicia, 3).
+tramo_unidireccional(l3, palacio_justicia, la_ruana, 3).
+tramo_unidireccional(l3, la_ruana, maraya, 3).
+
+% Megacable (cable aéreo)
+tramo(mc, parque_olaya, tokio, 5).
+tramo(mc, tokio, villa_santana, 5).
+
+% ---------------------------------------------------------------------------
+% 4. REGLAS (conocimiento que el motor deduce por encadenamiento hacia adelante)
+% ---------------------------------------------------------------------------
+
+% R: Un tramo se puede recorrer en el sentido declarado...
+conecta(L, A, B, T) :- tramo(L, A, B, T).
+% R: ...y también en sentido contrario, si no es unidireccional.
+conecta(L, B, A, T) :- tramo(L, A, B, T).
+% R: Los tramos unidireccionales solo en su sentido.
+conecta(L, A, B, T) :- tramo_unidireccional(L, A, B, T).
+
+% R: Una estación está disponible si existe y NO está cerrada.
+disponible(E) :- estacion(E, _, _, _), no(cerrada(E)).
+
+% R: Una conexión está activa si ambas estaciones están disponibles.
+conexion_activa(L, A, B, T) :- conecta(L, A, B, T), disponible(A), disponible(B).
+
+% R: Una línea sirve a una estación si sale o llega una conexión activa.
+sirve(L, E) :- conexion_activa(L, E, _, _).
+sirve(L, E) :- conexion_activa(L, _, E, _).
+
+% R: En una estación se puede hacer transbordo entre dos líneas distintas
+%    que la sirven.
+transbordo(E, L1, L2) :- sirve(L1, E), sirve(L2, E), L1 != L2.
+
+% R: Dos líneas comparten modo de transporte (bus-bus, cable-cable).
+mismo_modo(L1, L2) :- modo(L1, M), modo(L2, M).
+
+% R: Costo (minutos de espera) de un transbordo según el tipo de estación.
+costo_transbordo(E, L1, L2, 3) :- transbordo(E, L1, L2), mismo_modo(L1, L2), tipo(E, intercambiador).
+costo_transbordo(E, L1, L2, 5) :- transbordo(E, L1, L2), mismo_modo(L1, L2), tipo(E, sencilla).
+% R: Cambiar de bus a cable (o viceversa) exige caminar entre andenes.
+costo_transbordo(E, L1, L2, 7) :- transbordo(E, L1, L2), no(mismo_modo(L1, L2)).
+
+% R: Alcanzabilidad SIN transbordo (cierre transitivo sobre una misma línea).
+ruta_directa(L, A, B) :- conexion_activa(L, A, B, _).
+ruta_directa(L, A, C) :- ruta_directa(L, A, B), conexion_activa(L, B, C, _), A != C.
+
+% R: Alcanzabilidad general (con o sin transbordos).
+alcanzable(A, B) :- conexion_activa(_, A, B, _).
+alcanzable(A, C) :- alcanzable(A, B), conexion_activa(_, B, C, _), A != C.
+
+% R: Una estación es estratégica si en ella se cruzan 3 o más líneas.
+estrategica(E) :- sirve(L1, E), sirve(L2, E), sirve(L3, E), L1 != L2, L1 != L3, L2 != L3.
