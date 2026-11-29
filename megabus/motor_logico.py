@@ -1,4 +1,3 @@
-megabus/"""
 """
 Motor de inferencia lógico (estilo Datalog / Prolog simplificado).
 
